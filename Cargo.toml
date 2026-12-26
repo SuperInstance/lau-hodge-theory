@@ -1,10 +1,11 @@
 [package]
 name = "lau-hodge-theory"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/SuperInstance/lau-hodge-theory"
-description = "Hodge theory for agent knowledge spaces — decomposition, harmonic forms, and spectral sequences"
+description = "Constant differential forms on the flat n-torus: Hodge star and Betti numbers. d = 0 and every form is harmonic; not a general Hodge theory solver"
+exclude = ["AGENT.md", "CLAUDE.md", "memory/"]
 keywords = ["hodge-theory", "differential-forms", "cohomology", "linear-algebra", "knowledge"]
 categories = ["mathematics", "science"]
 

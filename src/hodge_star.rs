@@ -1,6 +1,6 @@
 //! Hodge star operator ⋆ on differential forms.
 
-use crate::{binomial, k_subsets, DifferentialForm};
+use crate::{apply_matrix, binomial, k_subsets, supported, DifferentialForm};
 use nalgebra::DMatrix;
 
 /// Hodge star ⋆: Ω^k → Ω^(n-k).
@@ -12,23 +12,25 @@ pub struct HodgeStar {
 }
 
 impl HodgeStar {
-    pub fn new(manifold_dim: usize, from_degree: usize) -> Self {
-        let matrix = compute_hodge_star_matrix(manifold_dim, from_degree);
-        Self {
+    /// `None` if the dimension is above [`crate::MAX_DIM`] or the degree above n.
+    pub fn new(manifold_dim: usize, from_degree: usize) -> Option<Self> {
+        if !supported(manifold_dim, from_degree) {
+            return None;
+        }
+        Some(Self {
             manifold_dim,
             from_degree,
-            matrix,
-        }
+            matrix: compute_hodge_star_matrix(manifold_dim, from_degree)?,
+        })
     }
 
-    pub fn apply(&self, form: &DifferentialForm) -> DifferentialForm {
-        let target_degree = self.manifold_dim - self.from_degree;
-        let v = nalgebra::DVector::from_vec(form.coefficients.clone());
-        let result = &self.matrix * v;
-        DifferentialForm::new(
+    pub fn apply(&self, form: &DifferentialForm) -> Option<DifferentialForm> {
+        apply_matrix(
+            &self.matrix,
             self.manifold_dim,
-            target_degree,
-            result.iter().cloned().collect(),
+            self.from_degree,
+            self.manifold_dim - self.from_degree,
+            form,
         )
     }
 
@@ -39,7 +41,9 @@ impl HodgeStar {
     pub fn verify_double_star(&self) -> bool {
         let k = self.from_degree;
         let n = self.manifold_dim;
-        let star2 = Self::new(n, n - k);
+        let Some(star2) = Self::new(n, n - k) else {
+            return false;
+        };
         let double = star2.matrix() * &self.matrix;
         let expected_sign = if (k * (n - k)).is_multiple_of(2) {
             1.0
@@ -47,39 +51,24 @@ impl HodgeStar {
             -1.0
         };
         let dim = binomial(n, k);
-        if dim == 0 {
-            return true;
-        }
         let identity = DMatrix::identity(dim, dim) * expected_sign;
         double.relative_eq(&identity, 1e-8, 1e-8)
     }
 }
 
-fn compute_hodge_star_matrix(n: usize, k: usize) -> DMatrix<f64> {
-    let target_k = match n.checked_sub(k) {
-        Some(t) => t,
-        None => return DMatrix::zeros(0, binomial(n, k)),
-    };
-    let rows = binomial(n, target_k);
-    let cols = binomial(n, k);
-    if rows == 0 || cols == 0 {
-        return DMatrix::zeros(rows, cols);
-    }
-
-    let basis_k = k_subsets(n, k);
-    let basis_nk = k_subsets(n, target_k);
-    let mut data = vec![0.0; rows * cols];
+fn compute_hodge_star_matrix(n: usize, k: usize) -> Option<DMatrix<f64>> {
+    let basis_k = k_subsets(n, k)?;
+    let basis_nk = k_subsets(n, n - k)?;
+    let mut matrix = DMatrix::zeros(basis_nk.len(), basis_k.len());
 
     for (j, sigma) in basis_k.iter().enumerate() {
         let complement: Vec<usize> = (0..n).filter(|x| !sigma.contains(x)).collect();
-        if let Some(i) = basis_nk.iter().position(|t| *t == complement) {
-            let mut perm: Vec<usize> = sigma.to_vec();
-            perm.extend(&complement);
-            let sign = permutation_sign(&perm);
-            data[i * cols + j] = sign as f64;
-        }
+        let i = basis_nk.iter().position(|t| *t == complement)?;
+        let mut perm: Vec<usize> = sigma.to_vec();
+        perm.extend(&complement);
+        matrix[(i, j)] = f64::from(permutation_sign(&perm));
     }
-    DMatrix::from_vec(rows, cols, data)
+    Some(matrix)
 }
 
 fn permutation_sign(perm: &[usize]) -> i32 {
