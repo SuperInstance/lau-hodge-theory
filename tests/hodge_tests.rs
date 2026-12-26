@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use lau_hodge_theory::*;
-    use lau_hodge_theory::knowledge;
-    use nalgebra::{DMatrix, DVector};
     use approx::assert_relative_eq;
+    use lau_hodge_theory::knowledge;
+    use lau_hodge_theory::*;
+    use nalgebra::{DMatrix, DVector};
 
     // ---- Binomial coefficient tests ----
 
@@ -271,7 +271,12 @@ mod tests {
             for k in 0..=n {
                 let lap = LaplaceDeRham::new(n, k);
                 for h in &lap.harmonic_forms() {
-                    assert!(lap.is_harmonic(h), "Non-harmonic form found for n={}, k={}", n, k);
+                    assert!(
+                        lap.is_harmonic(h),
+                        "Non-harmonic form found for n={}, k={}",
+                        n,
+                        k
+                    );
                 }
             }
         }
@@ -441,10 +446,7 @@ mod tests {
 
     #[test]
     fn test_kernel_basis_rank_deficient() {
-        let m = DMatrix::from_row_slice(2, 3, &[
-            1.0, 0.0, 0.0,
-            0.0, 1.0, 0.0,
-        ]);
+        let m = DMatrix::from_row_slice(2, 3, &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
         let ker = kernel_basis(&m);
         // Kernel is spanned by [0, 0, 1] (rank 2, nullity 1)
         assert_eq!(ker.len(), 1);
@@ -515,7 +517,12 @@ mod tests {
             let form = DifferentialForm::new(n, k, coeffs);
 
             let decomp = hodge_decompose(&form);
-            assert!(decomp.verify(1e-3), "Decomposition failed for n={}, k={}", n, k);
+            assert!(
+                decomp.verify(1e-3),
+                "Decomposition failed for n={}, k={}",
+                n,
+                k
+            );
 
             let lap = LaplaceDeRham::new(n, k);
             assert!(lap.is_harmonic(&decomp.harmonic));
@@ -531,7 +538,12 @@ mod tests {
             let form = DifferentialForm::new(n, k, coeffs);
 
             let decomp = hodge_decompose(&form);
-            assert!(decomp.verify(1e-3), "Decomposition failed for n={}, k={}", n, k);
+            assert!(
+                decomp.verify(1e-3),
+                "Decomposition failed for n={}, k={}",
+                n,
+                k
+            );
         }
     }
 
@@ -583,7 +595,13 @@ mod tests {
                         .collect();
                     let form = DifferentialForm::new(n, k, coeffs);
                     let decomp = hodge_decompose(&form);
-                    assert!(decomp.verify(1e-2), "Hodge theorem failed for n={}, k={}, trial={}", n, k, trial);
+                    assert!(
+                        decomp.verify(1e-2),
+                        "Hodge theorem failed for n={}, k={}, trial={}",
+                        n,
+                        k,
+                        trial
+                    );
                 }
             }
         }

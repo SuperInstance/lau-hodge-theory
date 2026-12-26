@@ -1,6 +1,6 @@
 //! Hodge star operator ⋆ on differential forms.
 
-use crate::{DifferentialForm, binomial, k_subsets};
+use crate::{binomial, k_subsets, DifferentialForm};
 use nalgebra::DMatrix;
 
 /// Hodge star ⋆: Ω^k → Ω^(n-k).
@@ -14,26 +14,42 @@ pub struct HodgeStar {
 impl HodgeStar {
     pub fn new(manifold_dim: usize, from_degree: usize) -> Self {
         let matrix = compute_hodge_star_matrix(manifold_dim, from_degree);
-        Self { manifold_dim, from_degree, matrix }
+        Self {
+            manifold_dim,
+            from_degree,
+            matrix,
+        }
     }
 
     pub fn apply(&self, form: &DifferentialForm) -> DifferentialForm {
         let target_degree = self.manifold_dim - self.from_degree;
         let v = nalgebra::DVector::from_vec(form.coefficients.clone());
         let result = &self.matrix * v;
-        DifferentialForm::new(self.manifold_dim, target_degree, result.iter().cloned().collect())
+        DifferentialForm::new(
+            self.manifold_dim,
+            target_degree,
+            result.iter().cloned().collect(),
+        )
     }
 
-    pub fn matrix(&self) -> &DMatrix<f64> { &self.matrix }
+    pub fn matrix(&self) -> &DMatrix<f64> {
+        &self.matrix
+    }
 
     pub fn verify_double_star(&self) -> bool {
         let k = self.from_degree;
         let n = self.manifold_dim;
         let star2 = Self::new(n, n - k);
         let double = star2.matrix() * &self.matrix;
-        let expected_sign = if (k * (n - k)).is_multiple_of(2) { 1.0 } else { -1.0 };
+        let expected_sign = if (k * (n - k)).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
         let dim = binomial(n, k);
-        if dim == 0 { return true; }
+        if dim == 0 {
+            return true;
+        }
         let identity = DMatrix::identity(dim, dim) * expected_sign;
         double.relative_eq(&identity, 1e-8, 1e-8)
     }
@@ -71,7 +87,9 @@ fn permutation_sign(perm: &[usize]) -> i32 {
     let mut visited = vec![false; n];
     let mut sign = 1i32;
     for i in 0..n {
-        if visited[i] { continue; }
+        if visited[i] {
+            continue;
+        }
         let mut cycle_len = 0;
         let mut j = i;
         while !visited[j] {
@@ -79,7 +97,9 @@ fn permutation_sign(perm: &[usize]) -> i32 {
             j = perm[j];
             cycle_len += 1;
         }
-        if cycle_len % 2 == 0 { sign *= -1; }
+        if cycle_len % 2 == 0 {
+            sign *= -1;
+        }
     }
     sign
 }

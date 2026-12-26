@@ -3,10 +3,7 @@
 //! Models agent knowledge states as differential forms on a knowledge manifold.
 //! Misunderstanding corresponds to non-harmonic components.
 
-use crate::{
-    DifferentialForm, HodgeIsomorphism,
-    hodge_decompose,
-};
+use crate::{hodge_decompose, DifferentialForm, HodgeIsomorphism};
 use serde::{Deserialize, Serialize};
 
 /// A knowledge form: a differential form representing an agent's knowledge state.
@@ -66,7 +63,10 @@ pub struct KnowledgeDecomposition {
 impl KnowledgeDecomposition {
     /// Verify the decomposition.
     pub fn verify(&self) -> bool {
-        let sum = self.derivable.add(&self.constrained).add(&self.core_understanding);
+        let sum = self
+            .derivable
+            .add(&self.constrained)
+            .add(&self.core_understanding);
         self.total
             .coefficients
             .iter()
