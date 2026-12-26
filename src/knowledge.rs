@@ -1,12 +1,9 @@
 //! Application: Agent Knowledge as Differential Forms.
 //!
-//! Models agent knowledge states as differential forms on a knowledge manifold.
-//! Misunderstanding corresponds to non-harmonic components.
+//! A naming exercise: labelled constant forms. Every such form is harmonic, so
+//! the decomposition cannot tell one knowledge state from another.
 
-use crate::{
-    DifferentialForm, HodgeIsomorphism,
-    hodge_decompose,
-};
+use crate::{hodge_decompose, DifferentialForm, HodgeIsomorphism};
 use serde::{Deserialize, Serialize};
 
 /// A knowledge form: a differential form representing an agent's knowledge state.
@@ -20,33 +17,32 @@ pub struct KnowledgeForm {
 
 impl KnowledgeForm {
     /// Create a knowledge form from coefficients and labels.
-    pub fn new(form: DifferentialForm, labels: Vec<String>) -> Self {
-        assert_eq!(form.len(), labels.len());
-        Self { form, labels }
+    /// `None` if the form is malformed or there is not one label per coefficient.
+    pub fn new(form: DifferentialForm, labels: Vec<String>) -> Option<Self> {
+        (form.is_valid() && form.len() == labels.len()).then_some(Self { form, labels })
     }
 
     /// Decompose knowledge into:
     /// - Exact: derivable knowledge (can be deduced from lower-level facts)
     /// - Co-exact: constrained knowledge (arises from consistency requirements)
     /// - Harmonic: core understanding (stable, self-consistent)
-    pub fn decompose(&self) -> KnowledgeDecomposition {
-        let hodge = hodge_decompose(&self.form);
-        KnowledgeDecomposition {
+    pub fn decompose(&self) -> Option<KnowledgeDecomposition> {
+        let hodge = hodge_decompose(&self.form)?;
+        Some(KnowledgeDecomposition {
             derivable: hodge.exact,
             constrained: hodge.coexact,
             core_understanding: hodge.harmonic,
             total: self.form.clone(),
-        }
+        })
     }
 
-    /// Compute the "understanding quality" — fraction of knowledge that is harmonic.
-    pub fn understanding_quality(&self) -> f64 {
-        let decomp = self.decompose();
-        let total_norm = self.form.norm();
-        if total_norm < 1e-10 {
-            return 1.0;
-        }
-        decomp.core_understanding.norm() / total_norm
+    /// Norm of the harmonic part over the norm of the form. This is 1 for every
+    /// non-zero constant form, and `None` for a zero or malformed one.
+    pub fn understanding_quality(&self) -> Option<f64> {
+        let decomp = self.decompose()?;
+        let total = self.form.norm();
+        let quality = decomp.core_understanding.norm() / total;
+        (total > 0.0 && quality.is_finite()).then_some(quality)
     }
 }
 
@@ -66,12 +62,13 @@ pub struct KnowledgeDecomposition {
 impl KnowledgeDecomposition {
     /// Verify the decomposition.
     pub fn verify(&self) -> bool {
-        let sum = self.derivable.add(&self.constrained).add(&self.core_understanding);
-        self.total
-            .coefficients
-            .iter()
-            .zip(&sum.coefficients)
-            .all(|(a, b)| (a - b).abs() < 1e-6)
+        crate::HodgeDecomposition {
+            exact: self.derivable.clone(),
+            coexact: self.constrained.clone(),
+            harmonic: self.core_understanding.clone(),
+            original: self.total.clone(),
+        }
+        .verify(1e-6)
     }
 }
 
@@ -86,40 +83,47 @@ pub struct KnowledgeSpace {
 
 impl KnowledgeSpace {
     /// Create a knowledge space of given dimension.
-    pub fn new(manifold_dim: usize) -> Self {
-        let iso = HodgeIsomorphism::new(manifold_dim);
+    pub fn new(manifold_dim: usize) -> Option<Self> {
+        let iso = HodgeIsomorphism::new(manifold_dim)?;
         let betti_numbers = (0..=manifold_dim).map(|k| iso.betti_number(k)).collect();
-        Self {
+        Some(Self {
             manifold_dim,
             betti_numbers,
-        }
+        })
     }
 
-    /// The Euler characteristic: χ = Σ (-1)^k b_k.
-    pub fn euler_characteristic(&self) -> i32 {
-        self.betti_numbers
-            .iter()
-            .enumerate()
-            .map(|(k, b)| if k % 2 == 0 { *b as i32 } else { -(*b as i32) })
-            .sum()
+    /// The Euler characteristic: the alternating sum of the Betti numbers.
+    /// `None` if it does not fit (possible only for hand-built values).
+    pub fn euler_characteristic(&self) -> Option<i32> {
+        let mut sum = 0i32;
+        for (k, &b) in self.betti_numbers.iter().enumerate() {
+            let b = i32::try_from(b).ok()?;
+            sum = if k % 2 == 0 {
+                sum.checked_add(b)?
+            } else {
+                sum.checked_sub(b)?
+            };
+        }
+        Some(sum)
     }
 
-    /// Create a zero knowledge form of given degree.
-    pub fn zero_form(&self, degree: usize) -> KnowledgeForm {
-        KnowledgeForm {
-            form: DifferentialForm::zero(self.manifold_dim, degree),
-            labels: vec![String::new(); crate::binomial(self.manifold_dim, degree)],
-        }
+    /// A zero knowledge form of the given degree.
+    pub fn zero_form(&self, degree: usize) -> Option<KnowledgeForm> {
+        let form = DifferentialForm::zero(self.manifold_dim, degree)?;
+        let labels = vec![String::new(); form.len()];
+        KnowledgeForm::new(form, labels)
     }
 
-    /// Analyze a knowledge form: decompose and measure quality.
-    pub fn analyze(&self, form: &KnowledgeForm) -> KnowledgeAnalysis {
-        let decomp = form.decompose();
-        let quality = form.understanding_quality();
-        KnowledgeAnalysis {
-            decomposition: decomp,
-            understanding_quality: quality,
+    /// Decompose and measure. `None` for a zero or malformed form, or one from a
+    /// space of another dimension.
+    pub fn analyze(&self, form: &KnowledgeForm) -> Option<KnowledgeAnalysis> {
+        if form.form.manifold_dim != self.manifold_dim {
+            return None;
         }
+        Some(KnowledgeAnalysis {
+            decomposition: form.decompose()?,
+            understanding_quality: form.understanding_quality()?,
+        })
     }
 }
 
