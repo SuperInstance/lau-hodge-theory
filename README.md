@@ -66,6 +66,15 @@ See crates.io for the published versions.
 
 See [CHANGELOG.md](CHANGELOG.md).
 
+## Links
+
+- API docs: https://docs.rs/lau-hodge-theory
+- crates.io: https://crates.io/crates/lau-hodge-theory
+- Sibling crate: [lau-algebraic-geometry](https://crates.io/crates/lau-algebraic-geometry)
+- Sibling crate: [lau-category-theory](https://crates.io/crates/lau-category-theory)
+- Sibling crate: [lau-dg-algebra](https://crates.io/crates/lau-dg-algebra)
+- Sibling crate: [lau-game-theory-agents](https://crates.io/crates/lau-game-theory-agents)
+
 ## License
 
 MIT
