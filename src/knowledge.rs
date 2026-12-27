@@ -22,10 +22,12 @@ impl KnowledgeForm {
         (form.is_valid() && form.len() == labels.len()).then_some(Self { form, labels })
     }
 
-    /// Decompose knowledge into:
-    /// - Exact: derivable knowledge (can be deduced from lower-level facts)
-    /// - Co-exact: constrained knowledge (arises from consistency requirements)
-    /// - Harmonic: core understanding (stable, self-consistent)
+    /// The Hodge decomposition under knowledge-flavoured field names:
+    /// `derivable` = exact part, `constrained` = co-exact part,
+    /// `core_understanding` = harmonic part. The names are labels only; for
+    /// constant forms `derivable` and `constrained` are always zero and
+    /// `core_understanding` is the whole form, so nothing about knowledge is
+    /// computed. `None` for a malformed form.
     pub fn decompose(&self) -> Option<KnowledgeDecomposition> {
         let hodge = hodge_decompose(&self.form)?;
         Some(KnowledgeDecomposition {
@@ -130,6 +132,8 @@ impl KnowledgeSpace {
 /// Analysis result for a knowledge form.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct KnowledgeAnalysis {
+    /// The decomposition (derivable and constrained parts are zero).
     pub decomposition: KnowledgeDecomposition,
+    /// Always 1.0 for a form that reaches this struct.
     pub understanding_quality: f64,
 }

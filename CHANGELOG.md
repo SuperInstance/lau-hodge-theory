@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2]
+
+### Fixed (documentation; pinned in `tests/textbook_invariants.rs`)
+- `KnowledgeForm::decompose` described its fields as computed "derivable",
+  "constrained" and "core understanding" knowledge; they are the exact,
+  co-exact and harmonic parts, and the first two are always zero.
+- README: removed a metaphor and an ecosystem table with unverified figures.
+
+### Changed
+- README rewritten as a textbook chapter; it is the crate documentation and
+  its example runs as a doctest. `#![warn(missing_docs)]`; every public item
+  documented with its `None` conditions.
+- Exhaustive test: `** = (-1)^(k(n-k))` and orthogonality of `*` for all
+  91 pairs `0 <= k <= n <= 12`.
+- Removed the unused `num-traits` dependency. `rust-version = "1.87"`.
+
 ## [0.2.0]
 
 The crate is now described as what it is: constant forms on the flat n-torus.

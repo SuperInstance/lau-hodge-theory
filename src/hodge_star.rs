@@ -3,10 +3,15 @@
 use crate::{apply_matrix, binomial, k_subsets, supported, DifferentialForm};
 use nalgebra::DMatrix;
 
-/// Hodge star ⋆: Ω^k → Ω^(n-k).
+/// Hodge star ⋆: Ω^k → Ω^(n-k) for the flat metric and standard orientation:
+/// `⋆dx_I = sign(I, I^c) dx_{I^c}`, where `sign` is the sign of the
+/// permutation listing `I` then its complement, both increasing. Equivalently
+/// `dx_I ∧ ⋆dx_I = dx_0 ∧ ... ∧ dx_{n-1}`.
 #[derive(Clone, Debug)]
 pub struct HodgeStar {
+    /// The dimension n.
     pub manifold_dim: usize,
+    /// The source degree k.
     pub from_degree: usize,
     matrix: DMatrix<f64>,
 }
@@ -24,6 +29,8 @@ impl HodgeStar {
         })
     }
 
+    /// `*form`, an (n-k)-form. `None` unless `form` is a valid k-form in
+    /// dimension n.
     pub fn apply(&self, form: &DifferentialForm) -> Option<DifferentialForm> {
         apply_matrix(
             &self.matrix,
@@ -34,10 +41,12 @@ impl HodgeStar {
         )
     }
 
+    /// The signed permutation matrix, `C(n, n-k) x C(n, k)`.
     pub fn matrix(&self) -> &DMatrix<f64> {
         &self.matrix
     }
 
+    /// Checks `** = (-1)^(k(n-k))` on k-forms (to relative tolerance 1e-8).
     pub fn verify_double_star(&self) -> bool {
         let k = self.from_degree;
         let n = self.manifold_dim;

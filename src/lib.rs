@@ -1,42 +1,10 @@
 #![deny(unsafe_code)]
-//! # Constant differential forms on the flat n-torus
+#![warn(missing_docs)]
+//! Constant differential forms on the flat n-torus: Hodge star, zero
+//! `d`/`delta`/Laplacian, Hodge decomposition, Betti numbers `C(n, k)`.
 //!
-//! This is Hodge theory in its simplest case only. Every form here has constant
-//! coefficients, so `d = 0`, `delta = 0` and every form is harmonic. The crate
-//! does not discretise manifolds or take derivatives of functions.
-//!
-//! Dimensions above [`MAX_DIM`], wrong lengths and non-finite numbers give `None`.
-//!
-//! # Example
-//!
-//! ```
-//! //! Basic example for `lau-hodge-theory`, from the README quick-start (verified as a doctest where the crate includes it).
-//! #![allow(unused_variables, unused_mut)]
-//!
-//! use lau_hodge_theory::*;
-//!
-//! fn main() {
-//!     let dx = DifferentialForm::new(2, 1, vec![1.0, 0.0]).unwrap();
-//!
-//!     // ⋆dx = dy
-//!     let star_dx = HodgeStar::new(2, 1).unwrap().apply(&dx).unwrap();
-//!     assert_eq!(star_dx.coefficients, vec![0.0, 1.0]);
-//!
-//!     // d of a constant form is zero
-//!     let d_dx = ExteriorDerivative::new(2, 1).unwrap().apply(&dx).unwrap();
-//!     assert!(d_dx.is_zero());
-//!
-//!     // The 3-torus has Betti numbers 1, 3, 3, 1
-//!     let ss = HodgeSpectralSequence::new(3).unwrap();
-//!     assert_eq!(ss.total_cohomology(), vec![1, 3, 3, 1]);
-//!
-//!     let parts = hodge_decompose(&dx).unwrap();
-//!     assert!(parts.verify(1e-12));
-//!     assert!(parts.exact.is_zero() && parts.coexact.is_zero());
-//!     println!("lau-hodge-theory basic example ok");
-//! }
-//! ```
-//!
+//! The README follows as the crate documentation; its example is a doctest.
+#![doc = include_str!("../README.md")]
 
 use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
@@ -47,10 +15,6 @@ pub mod knowledge;
 
 pub use hodge_star::HodgeStar;
 pub use knowledge::KnowledgeSpace;
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeDoctests;
 
 /// Largest manifold dimension accepted by forms and operators.
 pub const MAX_DIM: usize = 12;
@@ -101,10 +65,16 @@ pub fn k_subsets(n: usize, k: usize) -> Option<Vec<Vec<usize>>> {
 // Differential Form
 // ---------------------------------------------------------------------------
 
+/// A constant-coefficient k-form on the flat n-torus:
+/// `sum_I coefficients[i] dx_I`, with `I` running over the k-subsets of
+/// `{0, ..., n-1}` in lexicographic order (see [`k_subsets`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DifferentialForm {
+    /// The degree k.
     pub degree: usize,
+    /// One coefficient per basis form `dx_I`; length C(n, k).
     pub coefficients: Vec<f64>,
+    /// The dimension n of the torus.
     pub manifold_dim: usize,
 }
 
@@ -120,6 +90,8 @@ impl DifferentialForm {
         form.is_valid().then_some(form)
     }
 
+    /// The zero k-form. `None` if the dimension is above [`MAX_DIM`]. A degree
+    /// above n gives the (valid) form with no coefficients.
     pub fn zero(manifold_dim: usize, degree: usize) -> Option<Self> {
         if manifold_dim > MAX_DIM {
             return None;
@@ -145,9 +117,11 @@ impl DifferentialForm {
             && self.manifold_dim == other.manifold_dim
     }
 
+    /// Number of coefficients, C(n, k) for a valid form.
     pub fn len(&self) -> usize {
         self.coefficients.len()
     }
+    /// True when there are no coefficients (degree above n).
     pub fn is_empty(&self) -> bool {
         self.coefficients.is_empty()
     }
@@ -155,10 +129,14 @@ impl DifferentialForm {
     pub fn is_zero(&self) -> bool {
         self.coefficients.iter().all(|c| c.abs() < 1e-10)
     }
+    /// Euclidean norm of the coefficients: the pointwise norm induced by the
+    /// flat metric, in which the `dx_I` are orthonormal.
     pub fn norm(&self) -> f64 {
         self.coefficients.iter().fold(0.0, |a, &c| a.hypot(c))
     }
 
+    /// Coefficient-wise sum. `None` if either form is malformed, the degrees or
+    /// dimensions differ, or the sum overflows to a non-finite number.
     pub fn add(&self, other: &Self) -> Option<Self> {
         if !self.same_space(other) {
             return None;
@@ -174,6 +152,8 @@ impl DifferentialForm {
         )
     }
 
+    /// Multiply every coefficient by `s`. `None` if the form is malformed or a
+    /// product is not finite (e.g. `s` is NaN or infinite).
     pub fn scale(&self, s: f64) -> Option<Self> {
         Self::new(
             self.manifold_dim,
@@ -182,6 +162,8 @@ impl DifferentialForm {
         )
     }
 
+    /// Pointwise inner product `sum_I a_I b_I` (flat metric). `None` if the
+    /// spaces differ, a form is malformed, or the sum is not finite.
     pub fn inner_product(&self, other: &Self) -> Option<f64> {
         if !self.same_space(other) {
             return None;
@@ -233,8 +215,12 @@ impl fmt::Display for DifferentialForm {
 // Exterior Derivative d: Ω^k → Ω^(k+1)
 // ---------------------------------------------------------------------------
 
+/// The exterior derivative `d: Omega^k -> Omega^(k+1)` restricted to constant
+/// forms, where it is the zero map.
 pub struct ExteriorDerivative {
+    /// The dimension n.
     pub manifold_dim: usize,
+    /// The source degree k.
     pub from_degree: usize,
     matrix: DMatrix<f64>,
 }
@@ -252,6 +238,8 @@ impl ExteriorDerivative {
         })
     }
 
+    /// `d form` (always zero). `None` unless `form` is a valid k-form in
+    /// dimension n.
     pub fn apply(&self, form: &DifferentialForm) -> Option<DifferentialForm> {
         apply_matrix(
             &self.matrix,
@@ -262,6 +250,7 @@ impl ExteriorDerivative {
         )
     }
 
+    /// The operator's matrix in the lexicographic bases (all zeros).
     pub fn matrix(&self) -> &DMatrix<f64> {
         &self.matrix
     }
@@ -277,13 +266,18 @@ impl ExteriorDerivative {
 // Co-derivative delta: constant forms are co-closed, so this is zero.
 // ---------------------------------------------------------------------------
 
+/// The codifferential `delta: Omega^k -> Omega^(k-1)` restricted to constant
+/// forms, where it is the zero map.
 pub struct CoDerivative {
+    /// The dimension n.
     pub manifold_dim: usize,
+    /// The source degree k.
     pub from_degree: usize,
     matrix: DMatrix<f64>,
 }
 
 impl CoDerivative {
+    /// `None` if `manifold_dim > MAX_DIM` or `from_degree > manifold_dim`.
     pub fn new(manifold_dim: usize, from_degree: usize) -> Option<Self> {
         if !supported(manifold_dim, from_degree) {
             return None;
@@ -305,6 +299,7 @@ impl CoDerivative {
         apply_matrix(&self.matrix, self.manifold_dim, self.from_degree, to, form)
     }
 
+    /// The operator's matrix in the lexicographic bases (all zeros).
     pub fn matrix(&self) -> &DMatrix<f64> {
         &self.matrix
     }
@@ -315,13 +310,18 @@ impl CoDerivative {
 // ---------------------------------------------------------------------------
 
 #[derive(Clone)]
+/// The Hodge Laplacian `d delta + delta d` on constant k-forms: the zero map,
+/// so its kernel (the harmonic forms) is the whole space.
 pub struct LaplaceDeRham {
+    /// The dimension n.
     pub manifold_dim: usize,
+    /// The degree k.
     pub degree: usize,
     matrix: DMatrix<f64>,
 }
 
 impl LaplaceDeRham {
+    /// `None` if `manifold_dim > MAX_DIM` or `degree > manifold_dim`.
     pub fn new(manifold_dim: usize, degree: usize) -> Option<Self> {
         if !supported(manifold_dim, degree) {
             return None;
@@ -334,6 +334,8 @@ impl LaplaceDeRham {
         })
     }
 
+    /// `Delta form` (always zero). `None` unless `form` is a valid k-form in
+    /// dimension n.
     pub fn apply(&self, form: &DifferentialForm) -> Option<DifferentialForm> {
         apply_matrix(
             &self.matrix,
@@ -349,6 +351,7 @@ impl LaplaceDeRham {
         self.apply(form).is_some_and(|f| f.is_zero())
     }
 
+    /// The operator's matrix in the lexicographic bases (all zeros).
     pub fn matrix(&self) -> &DMatrix<f64> {
         &self.matrix
     }
@@ -365,6 +368,8 @@ impl LaplaceDeRham {
             .collect()
     }
 
+    /// Dimension of the harmonic space, C(n, k): the k-th Betti number of the
+    /// n-torus.
     pub fn betti_number(&self) -> usize {
         self.matrix.ncols()
     }
@@ -374,11 +379,17 @@ impl LaplaceDeRham {
 // Hodge Decomposition
 // ---------------------------------------------------------------------------
 
+/// `original = exact + coexact + harmonic`. For constant forms the first two
+/// are zero.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HodgeDecomposition {
+    /// The exact part `d alpha` (zero here).
     pub exact: DifferentialForm,
+    /// The co-exact part `delta beta` (zero here).
     pub coexact: DifferentialForm,
+    /// The harmonic part (the whole form here).
     pub harmonic: DifferentialForm,
+    /// The decomposed form.
     pub original: DifferentialForm,
 }
 
@@ -412,12 +423,16 @@ pub fn hodge_decompose(form: &DifferentialForm) -> Option<HodgeDecomposition> {
 // Hodge Isomorphism: H^k ≅ Harm^k
 // ---------------------------------------------------------------------------
 
+/// The Hodge isomorphism `H^k(T^n; R) = Harm^k`, as harmonic representatives
+/// (the basis forms `dx_I`) in every degree.
 pub struct HodgeIsomorphism {
+    /// The dimension n.
     pub manifold_dim: usize,
     laplacians: Vec<LaplaceDeRham>,
 }
 
 impl HodgeIsomorphism {
+    /// `None` if `manifold_dim > MAX_DIM`.
     pub fn new(manifold_dim: usize) -> Option<Self> {
         if manifold_dim > MAX_DIM {
             return None;
@@ -431,10 +446,12 @@ impl HodgeIsomorphism {
         })
     }
 
+    /// C(n, k); 0 for `k > n`.
     pub fn betti_number(&self, k: usize) -> usize {
         self.laplacians.get(k).map_or(0, |l| l.betti_number())
     }
 
+    /// The basis forms `dx_I` of degree k; empty for `k > n`.
     pub fn harmonic_representatives(&self, k: usize) -> Vec<DifferentialForm> {
         self.laplacians
             .get(k)
@@ -455,19 +472,28 @@ impl HodgeIsomorphism {
 // Spectral Sequence
 // ---------------------------------------------------------------------------
 
+/// One page `E_r` of the spectral sequence, as its non-zero terms.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpectralSequencePage {
+    /// The page index; `usize::MAX` stands for `E_infinity`.
     pub r: usize,
+    /// `(p, q, dim E_r^{p,q})` for every non-zero term; here `q = 0` and the
+    /// dimension is the Betti number `b_p`, stored as `f64`.
     pub terms: Vec<(usize, usize, f64)>,
 }
 
+/// A degenerate spectral sequence for the torus: every differential is zero,
+/// so `E_1 = E_infinity` and both list the Betti numbers in row `q = 0`.
 #[derive(Clone, Debug)]
 pub struct HodgeSpectralSequence {
+    /// The dimension n.
     pub manifold_dim: usize,
+    /// `C(n, k)` for `k = 0..=n`.
     pub betti_numbers: Vec<usize>,
 }
 
 impl HodgeSpectralSequence {
+    /// `None` if `manifold_dim > MAX_DIM`.
     pub fn new(manifold_dim: usize) -> Option<Self> {
         if manifold_dim > MAX_DIM {
             return None;
@@ -496,10 +522,12 @@ impl HodgeSpectralSequence {
         self.page(1)
     }
 
+    /// The limit page; identical in content to [`Self::e1_page`].
     pub fn e_inf_page(&self) -> SpectralSequencePage {
         self.page(usize::MAX)
     }
 
+    /// Total Betti numbers `[b_0, ..., b_n]`.
     pub fn total_cohomology(&self) -> Vec<usize> {
         self.betti_numbers.clone()
     }
